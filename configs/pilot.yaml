@@ -1,0 +1,23 @@
+# Quick pilot: checks that each model/persona produces sensible, parsable moves and gives a first
+# timing estimate. 2 models x 5 personas x 5 alphas x 2 games x 20 rounds = 2,000 calls.
+# (results/pilot was played with an earlier version of this file: JSON answers, see results/pilot/config.yaml)
+name: pilot
+models: ["qwen3:1.7b", "gemma2:2b"]
+personas_file: personas/personas.yaml
+personas: [baseline, altruist, competitive, forgiving, vengeful]
+alphas: [0.0, 0.25, 0.5, 0.75, 1.0]
+n_games: 2
+n_rounds: 20
+base_seed: 2026
+temperature: 0.7
+think: false
+max_retries: 2
+prompt:
+  window_size: 10
+  announce_n_rounds: true
+  include_objective: true
+  show_totals: true
+  output_mode: word
+n_workers: 2
+save_raw: true
+out_dir: results
