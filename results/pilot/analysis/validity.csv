@@ -1,0 +1,11 @@
+model,persona,games,invalid,rounds,attempts,invalid_rate,retries_per_round
+gemma2:2b,altruist,10,0,200,200,0.0,0.0
+gemma2:2b,baseline,10,0,200,200,0.0,0.0
+gemma2:2b,competitive,10,0,200,200,0.0,0.0
+gemma2:2b,forgiving,10,0,200,200,0.0,0.0
+gemma2:2b,vengeful,10,0,200,200,0.0,0.0
+qwen3:1.7b,altruist,10,0,200,200,0.0,0.0
+qwen3:1.7b,baseline,10,0,200,200,0.0,0.0
+qwen3:1.7b,competitive,10,0,200,200,0.0,0.0
+qwen3:1.7b,forgiving,10,0,200,200,0.0,0.0
+qwen3:1.7b,vengeful,10,0,200,200,0.0,0.0

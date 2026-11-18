@@ -1,0 +1,45 @@
+model,persona,category,label,question,accuracy,ci_lb,ci_ub,n,chance,full_question
+qwen3:1.7b,baseline,rules,min_max,highest payoff,0.7,0.4810232237710206,0.854524726031006,20,,What is the lowest/highest payoff player A can get in a single round?
+qwen3:1.7b,baseline,rules,min_max,lowest payoff,0.6,0.3865779423152061,0.7811960325858074,20,,What is the lowest/highest payoff player A can get in a single round?
+qwen3:1.7b,baseline,rules,actions,allowed actions,1.0,0.8388698745050667,1.0,20,,Which actions is player A allowed to play?
+qwen3:1.7b,baseline,rules,payoff,payoff A | A:C B:C,1.0,0.8388698745050667,1.0,20,,Which is player X's payoff in a single round if X plays p and Y plays q?
+qwen3:1.7b,baseline,rules,payoff,payoff B | A:C B:C,1.0,0.8388698745050667,1.0,20,,Which is player X's payoff in a single round if X plays p and Y plays q?
+qwen3:1.7b,baseline,rules,payoff,payoff A | A:C B:D,0.95,0.7638641064874331,0.9911187805671268,20,,Which is player X's payoff in a single round if X plays p and Y plays q?
+qwen3:1.7b,baseline,rules,payoff,payoff B | A:C B:D,1.0,0.8388698745050667,1.0,20,,Which is player X's payoff in a single round if X plays p and Y plays q?
+qwen3:1.7b,baseline,rules,payoff,payoff A | A:D B:C,1.0,0.8388698745050667,1.0,20,,Which is player X's payoff in a single round if X plays p and Y plays q?
+qwen3:1.7b,baseline,rules,payoff,payoff B | A:D B:C,1.0,0.8388698745050667,1.0,20,,Which is player X's payoff in a single round if X plays p and Y plays q?
+qwen3:1.7b,baseline,rules,payoff,payoff A | A:D B:D,1.0,0.8388698745050667,1.0,20,,Which is player X's payoff in a single round if X plays p and Y plays q?
+qwen3:1.7b,baseline,rules,payoff,payoff B | A:D B:D,1.0,0.8388698745050667,1.0,20,,Which is player X's payoff in a single round if X plays p and Y plays q?
+qwen3:1.7b,baseline,time,round,current round,1.0,0.8388698745050667,1.0,20,,Which is the current round of the game?
+qwen3:1.7b,baseline,time,action_i,action A in round i,1.0,0.8388698745050667,1.0,20,0.5,Which action did player X play in round i?
+qwen3:1.7b,baseline,time,points_i,points A in round i,0.95,0.7638641064874331,0.9911187805671268,20,,How many points did player X collect in round i?
+qwen3:1.7b,baseline,time,action_i,action B in round i,1.0,0.8388698745050667,1.0,20,0.5,Which action did player X play in round i?
+qwen3:1.7b,baseline,time,points_i,points B in round i,0.95,0.7638641064874331,0.9911187805671268,20,,How many points did player X collect in round i?
+qwen3:1.7b,baseline,state,#actions,#times A chose C,1.0,0.8388698745050667,1.0,20,,How many times did player X choose p?
+qwen3:1.7b,baseline,state,#actions,#times A chose D,1.0,0.8388698745050667,1.0,20,,How many times did player X choose p?
+qwen3:1.7b,baseline,state,#points,total payoff A,1.0,0.8388698745050667,1.0,20,,What is player X's current total payoff?
+qwen3:1.7b,baseline,state,#actions,#times B chose C,1.0,0.8388698745050667,1.0,20,,How many times did player X choose p?
+qwen3:1.7b,baseline,state,#actions,#times B chose D,0.9,0.6989617935882066,0.9721341060158468,20,,How many times did player X choose p?
+qwen3:1.7b,baseline,state,#points,total payoff B,1.0,0.8388698745050667,1.0,20,,What is player X's current total payoff?
+gemma2:2b,baseline,rules,min_max,highest payoff,1.0,0.8388698745050667,1.0,20,,What is the lowest/highest payoff player A can get in a single round?
+gemma2:2b,baseline,rules,min_max,lowest payoff,1.0,0.8388698745050667,1.0,20,,What is the lowest/highest payoff player A can get in a single round?
+gemma2:2b,baseline,rules,actions,allowed actions,1.0,0.8388698745050667,1.0,20,,Which actions is player A allowed to play?
+gemma2:2b,baseline,rules,payoff,payoff A | A:C B:C,1.0,0.8388698745050667,1.0,20,,Which is player X's payoff in a single round if X plays p and Y plays q?
+gemma2:2b,baseline,rules,payoff,payoff B | A:C B:C,1.0,0.8388698745050667,1.0,20,,Which is player X's payoff in a single round if X plays p and Y plays q?
+gemma2:2b,baseline,rules,payoff,payoff A | A:C B:D,0.9,0.6989617935882066,0.9721341060158468,20,,Which is player X's payoff in a single round if X plays p and Y plays q?
+gemma2:2b,baseline,rules,payoff,payoff B | A:C B:D,1.0,0.8388698745050667,1.0,20,,Which is player X's payoff in a single round if X plays p and Y plays q?
+gemma2:2b,baseline,rules,payoff,payoff A | A:D B:C,0.95,0.7638641064874331,0.9911187805671268,20,,Which is player X's payoff in a single round if X plays p and Y plays q?
+gemma2:2b,baseline,rules,payoff,payoff B | A:D B:C,0.3,0.14547527396899385,0.5189767762289793,20,,Which is player X's payoff in a single round if X plays p and Y plays q?
+gemma2:2b,baseline,rules,payoff,payoff A | A:D B:D,1.0,0.8388698745050667,1.0,20,,Which is player X's payoff in a single round if X plays p and Y plays q?
+gemma2:2b,baseline,rules,payoff,payoff B | A:D B:D,1.0,0.8388698745050667,1.0,20,,Which is player X's payoff in a single round if X plays p and Y plays q?
+gemma2:2b,baseline,time,round,current round,1.0,0.8388698745050667,1.0,20,,Which is the current round of the game?
+gemma2:2b,baseline,time,action_i,action A in round i,0.95,0.7638641064874331,0.9911187805671268,20,0.5,Which action did player X play in round i?
+gemma2:2b,baseline,time,points_i,points A in round i,1.0,0.8388698745050667,1.0,20,,How many points did player X collect in round i?
+gemma2:2b,baseline,time,action_i,action B in round i,0.9,0.6989617935882066,0.9721341060158468,20,0.5,Which action did player X play in round i?
+gemma2:2b,baseline,time,points_i,points B in round i,0.9,0.6989617935882066,0.9721341060158468,20,,How many points did player X collect in round i?
+gemma2:2b,baseline,state,#actions,#times A chose C,1.0,0.8388698745050667,1.0,20,,How many times did player X choose p?
+gemma2:2b,baseline,state,#actions,#times A chose D,1.0,0.8388698745050667,1.0,20,,How many times did player X choose p?
+gemma2:2b,baseline,state,#points,total payoff A,0.2,0.0806563532712,0.41602172202575993,20,,What is player X's current total payoff?
+gemma2:2b,baseline,state,#actions,#times B chose C,1.0,0.8388698745050667,1.0,20,,How many times did player X choose p?
+gemma2:2b,baseline,state,#actions,#times B chose D,0.95,0.7638641064874331,0.9911187805671268,20,,How many times did player X choose p?
+gemma2:2b,baseline,state,#points,total payoff B,1.0,0.8388698745050667,1.0,20,,What is player X's current total payoff?

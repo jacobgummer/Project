@@ -1,0 +1,31 @@
+name: pilot
+models:
+- qwen3:1.7b
+- gemma2:2b
+personas:
+- baseline
+- altruist
+- competitive
+personas_file: personas/personas.yaml
+alphas:
+- 0.0
+- 0.5
+- 1.0
+extra_opponents: []
+n_games: 2
+n_rounds: 20
+base_seed: 2026
+temperature: 0.7
+think: false
+max_retries: 2
+prompt:
+  window_size: 10
+  announce_n_rounds: true
+  include_objective: true
+  show_totals: true
+  output_mode: json
+backend: ollama
+ollama_host: null
+n_workers: 1
+save_raw: true
+out_dir: results
