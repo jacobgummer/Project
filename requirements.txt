@@ -1,0 +1,9 @@
+numpy
+pandas
+scipy
+matplotlib
+pyyaml
+tqdm
+ollama>=0.5
+jupyter
+pytest
