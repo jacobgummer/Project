@@ -245,7 +245,7 @@
    & elseb \ #indented(else_clause)$
 }
 
-#let val = $tack.double$
+#let val = $tack.rr$
 #let hoaretrip(a, c, b) = ${#a} thin #c thin {#b}$
 
 // #let TT = $bold("true")$
