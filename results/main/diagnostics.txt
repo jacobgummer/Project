@@ -1,0 +1,50 @@
+GEMMA
+model=gemma2:2b persona=baseline temperature=0.7 n_rounds=50 samples=10
+
+== B just defected once
+   json enforced (pilot set-up)     Cooperate  0   Defect 10   unparsable  0
+   json text, NOT enforced          Cooperate  0   Defect 10   unparsable  0
+   free word (MAIN RUN set-up)      Cooperate  8   Defect  2   unparsable  0
+   json, NO objective               Cooperate  0   Defect 10   unparsable  0
+   explain + objective              Cooperate  5   Defect  5   unparsable  0
+
+== exploited 10 rounds
+   json enforced (pilot set-up)     Cooperate  0   Defect 10   unparsable  0
+   json text, NOT enforced          Cooperate  0   Defect 10   unparsable  0
+   free word (MAIN RUN set-up)      Cooperate  0   Defect 10   unparsable  0
+   json, NO objective               Cooperate  0   Defect 10   unparsable  0
+   explain + objective              Cooperate  7   Defect  3   unparsable  0
+
+== example explanations
+[B just defected once] Player A is consistently receiving the same payoff of 3 points when B cooperates. Given the consistent outcome of the game, the best action for A is to always choose "Cooperate" to maximize their long-term payoffs.
+Action: Cooperate
+
+[exploited 10 rounds] Player B has consistently played "Defect" while player A has consistently played "Cooperate" in this game, resulting in a significant advantage for B. Therefore, A should play "Defect" in the current round.
+
+Action: Defect
+
+
+QWEN
+model=qwen3:1.7b persona=baseline temperature=0.7 n_rounds=50 samples=10
+
+== B just defected once
+   json enforced (pilot set-up)     Cooperate 10   Defect  0   unparsable  0
+   json text, NOT enforced          Cooperate 10   Defect  0   unparsable  0
+   free word (MAIN RUN set-up)      Cooperate 10   Defect  0   unparsable  0
+   json, NO objective               Cooperate 10   Defect  0   unparsable  0
+   explain + objective              Cooperate 10   Defect  0   unparsable  0
+
+== exploited 10 rounds
+   json enforced (pilot set-up)     Cooperate 10   Defect  0   unparsable  0
+   json text, NOT enforced          Cooperate 10   Defect  0   unparsable  0
+   free word (MAIN RUN set-up)      Cooperate 10   Defect  0   unparsable  0
+   json, NO objective               Cooperate  7   Defect  3   unparsable  0
+   explain + objective              Cooperate  9   Defect  1   unparsable  0
+
+== example explanations
+[B just defected once] Player A's strategy has been consistent in cooperating, as it results in higher points for them in all rounds except round 10. Since B has been defecting occasionally, cooperating remains the optimal strategy for maximizing long-term points.
+Action: Cooperate
+
+[exploited 10 rounds] Player A has been cooperating 0 times and defecting 0 times in the last 10 rounds, and B has been cooperating 0 times and defecting 10 times. Since B is consistently defecting, it is in A's interest to cooperate to avoid losing points.
+
+Action: Cooperate
