@@ -20,6 +20,7 @@ import argparse
 import dataclasses
 import re
 
+# pyrefly: ignore[missing-import]
 import _path  # noqa: F401
 from ipd.experiment import ExperimentConfig, ExperimentRunner
 from ipd.game import GameHistory
