@@ -1,24 +1,18 @@
-# Main experiment. Cost = models x personas x alphas x n_games x n_rounds LLM calls
-# = 2 x 5 x 5 x 10 x 50 = 25,000 calls (~5-8 h). Check `python scripts/run_games.py configs/main.yaml --dry-run`.
-# 5 alphas = 3 strictly inside (0, 1) -> enough for the SFEM line plot.
-# The run is resumable: interrupt it any time and re-launch the same command.
+# Main experiment: 2 models x 5 personas x 5 alphas x 10 games x 50 rounds = 25,000 LLM calls.
 name: main
 models: ["qwen3:1.7b", "gemma2:2b"]
 personas_file: personas/personas.yaml
 personas: [baseline, altruist, competitive, forgiving, vengeful]
 alphas: [0.0, 0.25, 0.5, 0.75, 1.0]
-n_games: 10
-n_rounds: 50
+n_games: 10 # k
+n_rounds: 50 # N
 base_seed: 2026
 temperature: 0.7
 think: false
 max_retries: 2
 prompt:
   window_size: 10
-  announce_n_rounds: true
   include_objective: true
-  show_totals: true
   output_mode: word
-n_workers: 2          # set OLLAMA_NUM_PARALLEL=2 (or more) before `ollama serve` for this to help
-save_raw: true
+n_workers: 2  # needs OLLAMA_NUM_PARALLEL=2 when starting `ollama serve`
 out_dir: results
