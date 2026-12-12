@@ -1,16 +1,12 @@
-"""ipd — LLM personas in the Iterated Prisoner's Dilemma.
+"""LLM personas in the Iterated Prisoner's Dilemma.
 
-Modules
--------
-game          payoffs, moves, game history
-strategies    URND(alpha) opponent and SFEM reference strategies
-personas      persona definitions (YAML)
-prompts       prompt construction (paper wording + persona)
-llm           Ollama backend, answer parsing and the LLMPlayer
-experiment    config + resumable, paired experiment runner
-metrics       NFRTE behavioural profile, SFEM, statistics
-analysis      raw logs -> tidy tables, memory-one table, paired persona-vs-baseline tests
-plotting      paper-style figures
-comprehension the paper's comprehension questions (rules / time / state)
+game           payoffs and scores
+strategies     URND opponent and the reference strategies of SFEM
+prompts        the prompt (paper wording + persona)
+llm            the LLM player (Ollama) and answer parsing
+experiment     configuration and the resumable game runner
+metrics        behavioural profile (NFRTE), SFEM, confidence intervals
+analysis       game logs -> tables, t-tests against the baseline
+plotting       figures
+comprehension  the paper's comprehension questions
 """
-__version__ = "0.1.0"

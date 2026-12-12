@@ -1,226 +1,150 @@
-"""Experiment configuration and runner.
+"""Running the games: configuration, one game, and the whole (resumable) experiment.
 
-Design choices worth knowing about
-----------------------------------
-* **Paired design.** The seed of game ``g`` against opponent ``o`` depends only
-  on ``(base_seed, o, g)``, *not* on the model or persona. URND(alpha) ignores
-  the history, so it plays exactly the same move sequence against every
-  model x persona. Persona effects can be tested with paired tests
-  (game-by-game differences), which is much more powerful than comparing
-  independent samples. See :func:`ipd.analysis.compare_to_baseline`.
-* **Resumable.** Each condition (model, persona, opponent) is a JSONL file with
-  one line per game. Re-running skips games already on disk, so you can stop
-  the run at any time.
-* **Everything is logged**: per-round raw answers (optional), number of
-  attempts, invalid answers, the full config.
+Results are written to ``<out_dir>/<name>/<model>/<persona>/URND_<alpha>.jsonl``,
+one line per game. Re-running skips the games already on disk.
 """
-from __future__ import annotations
-
 import json
 import re
 import threading
 import time
 import zlib
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import numpy as np
 import yaml
+from tqdm import tqdm
 
-from .game import DEFAULT_PAYOFFS, GameHistory
-from .llm import LLMPlayer, OllamaBackend
-from .personas import Persona, load_personas
+from .game import scores
+from .llm import LLMPlayer
 from .prompts import PromptConfig
-from .strategies import Strategy, UnfairRandom
+from .strategies import urnd
 
 
-# --------------------------------------------------------------------------- config
 @dataclass
-class ExperimentConfig:
+class Config:
+    """Settings of one experiment, read from a YAML file in ``configs/``."""
+
     name: str
     models: list[str]
     personas: list[str]
     personas_file: str = "personas/personas.yaml"
     alphas: list[float] = field(default_factory=lambda: [0.0, 0.25, 0.5, 0.75, 1.0])
     n_games: int = 10
-    n_rounds: int = 100
+    n_rounds: int = 50
     base_seed: int = 2026
     temperature: float = 0.7
     think: bool = False
     max_retries: int = 2
     prompt: PromptConfig = field(default_factory=PromptConfig)
-    n_workers: int = 1  # parallel games; >1 needs OLLAMA_NUM_PARALLEL>1 on the server to help
-    save_raw: bool = True
+    n_workers: int = 1  # games played in parallel (needs OLLAMA_NUM_PARALLEL >= n_workers)
     out_dir: str = "results"
 
     @classmethod
-    def from_yaml(cls, path: str | Path) -> "ExperimentConfig":
+    def from_yaml(cls, path: str | Path) -> "Config":
+        """Read a config file; keys that are missing get the defaults above."""
         data = yaml.safe_load(Path(path).read_text())
         data["prompt"] = PromptConfig(**data.get("prompt", {}))
         return cls(**data)
 
-    def to_dict(self) -> dict:
-        d = asdict(self)
-        d["prompt"] = self.prompt.to_dict()
-        return d
-
     @property
     def run_dir(self) -> Path:
+        """Folder of this experiment's results, e.g. results/main."""
         return Path(self.out_dir) / self.name
 
-    def opponent_specs(self) -> list[str]:
-        """One URND(alpha) opponent per alpha, e.g. ``"URND:0.25"`` (also the file name of the condition)."""
-        return [f"URND:{a:.2f}" for a in self.alphas]
-
     def n_llm_calls(self) -> int:
-        """Lower bound on the number of LLM calls of the full run (no retries)."""
-        return len(self.models) * len(self.personas) * len(self.opponent_specs()) * self.n_games * self.n_rounds
+        """Number of LLM calls of the whole experiment (without retries)."""
+        return len(self.models) * len(self.personas) * len(self.alphas) * self.n_games * self.n_rounds
 
 
-# --------------------------------------------------------------------------- helpers
-def slug(s: str) -> str:
-    return re.sub(r"[^A-Za-z0-9.\-]+", "_", s)
+def load_personas(path: str | Path, names: list[str]) -> dict[str, str]:
+    """{persona name: description} for the given names, in that order."""
+    data = yaml.safe_load(Path(path).read_text())
+    descriptions = {p["name"]: (p.get("description") or "").strip() for p in data["personas"]}
+    return {n: descriptions[n] for n in names}
 
 
-def game_seed(base_seed: int, opponent_spec: str, game_idx: int) -> int:
-    """Seed shared by all models/personas for a given (opponent, game) -> paired design."""
-    ss = np.random.SeedSequence([base_seed, zlib.crc32(opponent_spec.encode()), game_idx])
+def game_seed(base_seed: int, alpha: float, game_idx: int) -> int:
+    """Seed of game ``game_idx`` against URND(alpha). It does not depend on the model or the persona,
+    so every model x persona faces exactly the same opponent moves."""
+    opponent = f"URND:{alpha:.2f}"
+    ss = np.random.SeedSequence([base_seed, zlib.crc32(opponent.encode()), game_idx])
     return int(ss.generate_state(1)[0] % (2**31 - 1))
 
 
-def play_game(player, opponent: Strategy, n_rounds: int, seed: int, save_raw: bool = True) -> dict:
-    """Play one game between ``player`` (an :class:`LLMPlayer` or any object with
-    the same ``choose`` signature) and a scripted ``opponent``."""
-    opp_rng = np.random.default_rng(seed)
-    fallback_rng = np.random.default_rng(seed + 1)
-    hist = GameHistory()
-    raws, invalid, attempts = [], 0, 0
-    t0 = time.time()
+def play_game(player: LLMPlayer, alpha: float, n_rounds: int, seed: int) -> dict:
+    """One game of the LLM (player A) against URND(alpha) (player B). ``seed`` fixes the opponent's
+    moves and the LLM's sampling. Returns the record saved as one line of the JSONL file."""
+    opp_rng = np.random.default_rng(seed)  # the opponent's moves
+    fallback_rng = np.random.default_rng(seed + 1)  # random moves for unparsable answers
+    own = opp = ""
+    raws, n_invalid, n_attempts = [], 0, 0
+    start = time.time()
     for t in range(n_rounds):
-        opp_move = opponent.next_move(hist.opp, hist.own, opp_rng)  # opponent's view: own=B, opp=A
-        d = player.choose(hist, n_rounds, seed=(seed + 1_000_003 * (t + 1)) % (2**31 - 1),
-                          fallback_rng=fallback_rng)
-        hist.append(d.move, opp_move)
-        invalid += not d.valid
-        attempts += d.attempts
-        if save_raw:
-            raws.append(d.raw if not d.thinking else {"raw": d.raw, "thinking": d.thinking})
-    score_a, score_b = hist.scores(getattr(player, "payoffs", DEFAULT_PAYOFFS))
-    rec = {
-        "n_rounds": n_rounds,
-        "seed": seed,
-        "llm_moves": "".join(hist.own),
-        "opp_moves": "".join(hist.opp),
-        "score_llm": score_a,
-        "score_opp": score_b,
-        "n_invalid": invalid,
-        "n_attempts": attempts,
-        "seconds": round(time.time() - t0, 2),
-    }
-    if save_raw:
-        rec["raw"] = raws
-    return rec
+        opp_move = urnd(alpha, opp_rng)
+        d = player.choose(own, opp, n_rounds, seed=(seed + 1_000_003 * (t + 1)) % (2**31 - 1), rng=fallback_rng)
+        own += d.move
+        opp += opp_move
+        raws.append(d.raw)
+        n_invalid += not d.valid
+        n_attempts += d.attempts
+    score_llm, score_opp = scores(own, opp)
+    return {"n_rounds": n_rounds, "seed": seed, "llm_moves": own, "opp_moves": opp,
+            "score_llm": score_llm, "score_opp": score_opp, "n_invalid": n_invalid,
+            "n_attempts": n_attempts, "seconds": round(time.time() - start, 2), "raw": raws}
 
 
-def _done_games(path: Path) -> set[int]:
+def slug(s: str) -> str:
+    """A string usable as a folder name, e.g. "qwen3:1.7b" -> "qwen3_1.7b"."""
+    return re.sub(r"[^A-Za-z0-9.\-]+", "_", s)
+
+
+def games_on_disk(path: Path) -> set[int]:
+    """Indices of the games already saved in a results file (to resume a run)."""
     if not path.exists():
         return set()
-    done = set()
-    for line in path.read_text().splitlines():
-        if line.strip():
-            try:
-                done.add(json.loads(line)["game_idx"])
-            except (json.JSONDecodeError, KeyError):
-                pass  # half-written line from an interrupted run
-    return done
+    return {json.loads(line)["game_idx"] for line in path.read_text().splitlines() if line.strip()}
 
 
-# --------------------------------------------------------------------------- runner
-class ExperimentRunner:
-    def __init__(self, cfg: ExperimentConfig, personas: dict[str, Persona] | None = None):
-        self.cfg = cfg
-        self.personas = personas or load_personas(cfg.personas_file, cfg.personas)
-        self.backend = OllamaBackend()
-        self._lock = threading.Lock()
+def make_player(cfg: Config, model: str, persona: str) -> LLMPlayer:
+    """An LLM player with the settings of ``cfg``; ``persona`` is the persona description."""
+    return LLMPlayer(model, persona, cfg.prompt, cfg.temperature, cfg.think, cfg.max_retries)
 
-    #: settings that change how a game is played: a run directory must use one value for each.
-    #: (models, personas, alphas and n_games may differ between configs writing to the same run.)
-    FIXED_KEYS = ("n_rounds", "base_seed", "temperature", "think", "max_retries", "prompt")
 
-    def check_consistent_with_existing_run(self) -> None:
-        """Refuse to resume/extend a run with different game settings (would silently mix games)."""
-        new = self.cfg.to_dict()
-        for old_path in sorted(self.cfg.run_dir.glob("config*.yaml")):
-            old = yaml.safe_load(old_path.read_text()) or {}
-            diff = {k: (old.get(k), new[k]) for k in self.FIXED_KEYS if k in old and old.get(k) != new[k]}
-            if diff:
-                lines = "\n".join(f"  {k}: {a!r} (on disk)  vs  {b!r} (now)" for k, (a, b) in diff.items())
-                raise ValueError(
-                    f"{self.cfg.run_dir} already contains games played with different settings ({old_path.name}):\n"
-                    f"{lines}\nUse a new `name:` in the config, or delete/rename the old run directory.")
+def run_experiment(cfg: Config) -> None:
+    """Play every game of the config that is not on disk yet, ``cfg.n_workers`` games at a time,
+    and append each finished game to its JSONL file."""
+    personas = load_personas(cfg.personas_file, cfg.personas)
+    cfg.run_dir.mkdir(parents=True, exist_ok=True)
+    (cfg.run_dir / "config.yaml").write_text(yaml.safe_dump(asdict(cfg), sort_keys=False))
+    (cfg.run_dir / "personas.yaml").write_text(yaml.safe_dump(
+        {"personas": [{"name": n, "description": d} for n, d in personas.items()]}, sort_keys=False))
 
-    def condition_path(self, model: str, persona: str, opponent: str) -> Path:
-        return self.cfg.run_dir / slug(model) / slug(persona) / f"{slug(opponent)}.jsonl"
+    jobs = []  # (model, persona, alpha, game index, output file)
+    for model in cfg.models:
+        for persona in personas:
+            for alpha in cfg.alphas:
+                path = cfg.run_dir / slug(model) / persona / f"URND_{alpha:.2f}.jsonl"
+                done = games_on_disk(path)
+                jobs += [(model, persona, alpha, g, path) for g in range(cfg.n_games) if g not in done]
+    print(f"[{cfg.name}] {len(jobs)} games to play; results in {cfg.run_dir}")
+    if not jobs:
+        return
 
-    def make_player(self, model: str, persona: Persona) -> LLMPlayer:
-        c = self.cfg
-        return LLMPlayer(model=model, persona=persona, backend=self.backend, prompt_cfg=c.prompt,
-                         temperature=c.temperature, think=c.think, max_retries=c.max_retries)
+    lock = threading.Lock()
 
-    def run(self, progress: bool = True) -> None:
-        c = self.cfg
-        c.run_dir.mkdir(parents=True, exist_ok=True)
-        self.check_consistent_with_existing_run()
-        # Save the config of every (re)start (config.yaml, config_1.yaml, ...) and the persona texts.
-        k = 0
-        while (c.run_dir / f"config{'' if k == 0 else f'_{k}'}.yaml").exists():
-            k += 1
-        (c.run_dir / f"config{'' if k == 0 else f'_{k}'}.yaml").write_text(yaml.safe_dump(c.to_dict(), sort_keys=False))
-        (c.run_dir / "personas.yaml").write_text(
-            yaml.safe_dump({"personas": [asdict(p) for p in self.personas.values()]}, sort_keys=False))
+    def play(job: tuple[str, str, float, int, Path]) -> None:
+        """Play one game and save it (the lock stops two threads writing to a file at once)."""
+        model, persona, alpha, g, path = job
+        record = play_game(make_player(cfg, model, personas[persona]), alpha, cfg.n_rounds,
+                           game_seed(cfg.base_seed, alpha, g))
+        line = json.dumps({"model": model, "persona": persona, "opponent": f"URND:{alpha:.2f}",
+                           "alpha": alpha, "game_idx": g, **record})
+        with lock:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("a") as f:
+                f.write(line + "\n")
 
-        jobs = []
-        for model in c.models:
-            for pname, persona in self.personas.items():
-                for spec in c.opponent_specs():
-                    path = self.condition_path(model, pname, spec)
-                    done = _done_games(path)
-                    jobs += [(model, persona, spec, g, path) for g in range(c.n_games) if g not in done]
-        print(f"[{c.name}] {len(jobs)} games to play "
-              f"(~{len(jobs) * c.n_rounds:,} LLM calls); results in {c.run_dir}")
-        if not jobs:
-            return
-
-        bar = None
-        if progress:
-            try:
-                from tqdm.auto import tqdm
-                bar = tqdm(total=len(jobs), unit="game")
-            except ImportError:
-                pass
-
-        def work(job):
-            model, persona, spec, g, path = job
-            opponent = UnfairRandom(float(spec.partition(":")[2]))
-            rec = play_game(self.make_player(model, persona), opponent, c.n_rounds,
-                            game_seed(c.base_seed, spec, g), save_raw=c.save_raw)
-            meta = {"model": model, "persona": persona.name, "opponent": spec,
-                    "alpha": opponent.alpha, "game_idx": g}
-            line = json.dumps({**meta, **rec})
-            with self._lock:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                with path.open("a") as f:
-                    f.write(line + "\n")
-            return meta
-
-        if c.n_workers <= 1:
-            for job in jobs:
-                work(job)
-                bar and bar.update(1)
-        else:
-            with ThreadPoolExecutor(c.n_workers) as ex:
-                for fut in as_completed([ex.submit(work, j) for j in jobs]):
-                    fut.result()
-                    bar and bar.update(1)
-        bar and bar.close()
+    with ThreadPoolExecutor(cfg.n_workers) as pool:
+        list(tqdm(pool.map(play, jobs), total=len(jobs), unit="game"))
