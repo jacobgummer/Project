@@ -14,21 +14,22 @@
 #let def_code_font = "Cascadia Code"
 
 // --- DOCUMENT SETUP (Preamble) ---
-#let project(title: "", authors: (), date: none, body) = {
+#let project(title: "", authors: (), email: none, date: none, body) = {
   set document(author: authors, title: title)
   set page(paper: "a4", numbering: "1", margin: 2cm)
   set text(font: def_font, lang: "en", size: 12pt)
   show raw.where(block: true): set text(1em / 0.8)
+  show raw: set text(font: def_code_font, 1em / 0.89)
 
   show math.equation: set text(font: def_math_font)
 
   show math.equation.where(block: true): set block(above: 1.5em, below: 1.5em)
-  set par(leading: 0.8em)
+  set par(leading: 0.8em, first-line-indent: 1em)
 
   // Customize Lists
   // set list(marker: ([*.*], "--", "o"))
 
-  set heading(numbering: (..nums) => nums.pos().map(str).join(".") + " -")
+  set heading(numbering: (..nums) => nums.pos().map(str).join(".") + "  ")
 
   // Title Block
   align(center)[
@@ -36,6 +37,7 @@
     #block(text( 1.75em, text(font: "New Computer Modern", title)))
     #v(2.5em, weak: true)
     #if type(authors) == array { text(blue)[#authors.join(", ")] } else { text(font: "New Computer Modern")[#authors] }
+    #if email != none { linebreak(); raw(email) }
     #v(1.5em, weak: true)
     #if date != none { text(date) } else { datetime.today().display("[month repr:long] [day padding:none], [year]") }
     #v(2em, weak: true)
@@ -392,3 +394,5 @@
 #let subtype(a, b) = $#a prec #b$
 #let CAST = $#text(font: "DejaVu Sans", "CAST")$
 #let cast = $#text(font: "DejaVu Sans", "cast")$
+// Prose citation, e.g. "Fontana et al. (2025)". Usage: #citep(<key>) or #citep(<key>, supplement: [p. 4])
+#let citep(key, ..args) = cite(key, form: "prose", ..args)

@@ -1,0 +1,3 @@
+// Provides an overview of the project, a short discussion of the pertinent literature, and the presentation of the reference paper and of how your work relates to it.
+
+As Large Language Models (LLMs) are being increasingly deployed as agents that bargain, cooperate, compete, and coordinate, an interesting topic of study is to investigate which strategies they tend to use when they take part as players in formally defined games, like the Iterated Prisoner's Dilemma (IPD). 
