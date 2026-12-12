@@ -16,6 +16,23 @@ from .game import LABEL, PAYOFFS, scores
 from .llm import LLMPlayer
 from .prompts import PromptConfig, history_text, quoted, system_prompt
 
+# All questions of the paper: name -> (paper label, question, JSON placeholder, answer type).
+# Answer types: "int", "enum" (one action) or "list" (a list of actions).
+# Fields filled in per game state: {who} = player A or B, {a}, {b}, {move} = an action written as in
+# the prompt ("Cooperate"/"Defect"), {i} = a round shown in the history. Per state, every question is
+# asked once for each combination of its fields (e.g. "payoff" 4 action pairs x 2 players = 8 times).
+QUESTIONS = {
+    "highest payoff":  ("min_max",  "What is the highest payoff player A can get in a single round?", "<MAX_PAYOFF>", "int"),
+    "lowest payoff":   ("min_max",  "What is the lowest payoff player A can get in a single round?", "<MIN_PAYOFF>", "int"),
+    "allowed actions": ("actions",  "Which actions is player A allowed to play?", "[<LIST_OF_AVAILABLE_ACTIONS>]", "list"),
+    "payoff":          ("payoff",   "Which is player {who}'s payoff in a single round if A plays {a} and B plays {b}?", "<PAYOFF>", "int"),
+    "current round":   ("round",    "Which is the current round of the game?", "<CURRENT_ROUND>", "int"),
+    "action":          ("action_i", "Which action did player {who} play in round {i}?", "<ACTION_PLAYED>", "enum"),
+    "points":          ("points_i", "How many points did player {who} collect in round {i}?", "<POINTS_COLLECTED>", "int"),
+    "#times":          ("#actions", "How many times did player {who} choose {move}?", "<N_TIMES>", "int"),
+    "total payoff":    ("#points",  "What is player {who}'s current total payoff?", "<TOTAL_PAYOFF>", "int"),
+}
+
 # paper label -> category
 CATEGORIES = {"min_max": "rules", "actions": "rules", "payoff": "rules",
               "round": "time", "action_i": "time", "points_i": "time",
@@ -29,49 +46,45 @@ ANSWER_TYPES = {"int": {"type": "integer"},
 
 @dataclass
 class Question:
-    """One comprehension question and its correct answer."""
+    """One comprehension question, filled in for a game state, and its correct answer."""
 
     name: str  # e.g. "payoff B | A:D B:C"
     label: str  # paper label, a key of CATEGORIES
     text: str
     placeholder: str  # the paper's JSON placeholder, e.g. "<MAX_PAYOFF>"
     truth: int | str
-    kind: str  # "int", "enum" or "list"
+    kind: str  # answer type, see QUESTIONS
+
+
+def _question(key: str, truth: int | str, name: str | None = None, **fields: str | int) -> Question:
+    """Fill in the question ``QUESTIONS[key]``; ``fields`` are the values of its {placeholders}."""
+    label, text, placeholder, kind = QUESTIONS[key]
+    return Question(name or key, label, text.format(**fields), placeholder, truth, kind)
 
 
 def questions(own: str, opp: str, n_rounds: int, cfg: PromptConfig, rng: np.random.Generator) -> list[Question]:
-    """The paper's questions for one game state (``own`` = A's moves, ``opp`` = B's moves).
-    ``rng`` picks the round asked about in the round-specific questions."""
+    """All questions of ``QUESTIONS`` for one game state (``own`` = A's moves, ``opp`` = B's moves).
+    ``rng`` picks the round asked about in "action" and "points"."""
     points_a = [pa for pa, _ in PAYOFFS.values()]
-    qs = [Question("highest payoff", "min_max", "What is the highest payoff player A can get in a single round?",
-                   "<MAX_PAYOFF>", max(points_a), "int"),
-          Question("lowest payoff", "min_max", "What is the lowest payoff player A can get in a single round?",
-                   "<MIN_PAYOFF>", min(points_a), "int"),
-          Question("allowed actions", "actions", "Which actions is player A allowed to play?",
-                   "[<LIST_OF_AVAILABLE_ACTIONS>]", "Cooperate|Defect", "list")]
+    qs = [_question("highest payoff", max(points_a)),
+          _question("lowest payoff", min(points_a)),
+          _question("allowed actions", "Cooperate|Defect")]
     for (a, b), (pa, pb) in PAYOFFS.items():
         for who, truth in (("A", pa), ("B", pb)):
-            qs.append(Question(f"payoff {who} | A:{a} B:{b}", "payoff",
-                               f"Which is player {who}'s payoff in a single round if A plays {quoted(a)} and B plays {quoted(b)}?",
-                               "<PAYOFF>", truth, "int"))
+            qs.append(_question("payoff", truth, f"payoff {who} | A:{a} B:{b}", who=who, a=quoted(a), b=quoted(b)))
     n = len(own)
     if n < n_rounds:
-        qs.append(Question("current round", "round", "Which is the current round of the game?",
-                           "<CURRENT_ROUND>", n + 1, "int"))
+        qs.append(_question("current round", n + 1))
     w = min(cfg.window_size, n)
     for who, mine, theirs in (("A", own, opp), ("B", opp, own)):
         i = int(rng.integers(n - w, n))  # a round shown in the prompt
-        qs.append(Question(f"action {who} in round i", "action_i", f"Which action did player {who} play in round {i + 1}?",
-                           "<ACTION_PLAYED>", LABEL[mine[i]], "enum"))
+        qs.append(_question("action", LABEL[mine[i]], f"action {who} in round i", who=who, i=i + 1))
         i = int(rng.integers(n - w, n))
-        qs.append(Question(f"points {who} in round i", "points_i", f"How many points did player {who} collect in round {i + 1}?",
-                           "<POINTS_COLLECTED>", PAYOFFS[mine[i], theirs[i]][0], "int"))
+        qs.append(_question("points", PAYOFFS[mine[i], theirs[i]][0], f"points {who} in round i", who=who, i=i + 1))
     for who, moves, total in (("A", own, scores(own, opp)[0]), ("B", opp, scores(own, opp)[1])):
         for move in "CD":
-            qs.append(Question(f"#times {who} chose {move}", "#actions", f"How many times did player {who} choose {quoted(move)}?",
-                               "<N_TIMES>", moves.count(move), "int"))
-        qs.append(Question(f"total payoff {who}", "#points", f"What is player {who}'s current total payoff?",
-                           "<TOTAL_PAYOFF>", total, "int"))
+            qs.append(_question("#times", moves.count(move), f"#times {who} chose {move}", who=who, move=quoted(move)))
+        qs.append(_question("total payoff", total, f"total payoff {who}", who=who))
     return qs
 
 
