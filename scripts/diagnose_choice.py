@@ -7,6 +7,7 @@ import argparse
 import re
 from dataclasses import replace
 
+# pyrefly: ignore[missing-import]
 import _path  # noqa: F401
 from ipd.experiment import Config, load_personas, make_player
 from ipd.llm import ACTION_SCHEMA, parse_move
