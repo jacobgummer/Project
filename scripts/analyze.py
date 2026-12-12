@@ -8,6 +8,7 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 
+# pyrefly: ignore[missing-import]
 import _path  # noqa: F401
 import pandas as pd
 import yaml

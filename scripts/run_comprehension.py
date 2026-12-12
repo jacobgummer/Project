@@ -5,6 +5,7 @@
 """
 import argparse
 
+# pyrefly: ignore[missing-import]
 import _path  # noqa: F401
 import pandas as pd
 from ipd.comprehension import run_comprehension, summarize_comprehension, verdict

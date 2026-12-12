@@ -5,6 +5,7 @@
 """
 import argparse
 
+# pyrefly: ignore[missing-import]
 import _path  # noqa: F401
 from ipd.experiment import Config, run_experiment
 
