@@ -4,6 +4,7 @@
   title: "NLP project:\nIntroducing Personas to LLMs in the Iterated Prisoner's Dilemma",
   authors: ("Jacob Aleksandar Siegumfeldt\nMatricola: V13904"),
   email: "jacobaleksandar.siegumfeldt@studenti.unimi.it",
+  columns: 2, // set to 2 for a two-column layout
 )
 
 #show figure.caption: it => [
@@ -69,7 +70,6 @@
 = Experimental results
 #include "4results.typ"
 
-// Provides a critical discussion on the experimental results, their limits, and some ideas for future work.
 = Concluding remarks
 #include "5concluding_remarks.typ"
 

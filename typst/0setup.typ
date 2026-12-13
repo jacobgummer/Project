@@ -14,9 +14,9 @@
 #let def_code_font = "Cascadia Code"
 
 // --- DOCUMENT SETUP (Preamble) ---
-#let project(title: "", authors: (), email: none, date: none, body) = {
+#let project(title: "", authors: (), email: none, date: none, columns: 1, body) = {
   set document(author: authors, title: title)
-  set page(paper: "a4", numbering: "1", margin: 2cm)
+  set page(paper: "a4", numbering: "1", margin: 2cm, columns: columns)
   set text(font: def_font, lang: "en", size: 12pt)
   show raw.where(block: true): set text(1em / 0.8)
   show raw: set text(font: def_code_font, 1em / 0.89)
@@ -24,15 +24,26 @@
   show math.equation: set text(font: def_math_font)
 
   show math.equation.where(block: true): set block(above: 1.5em, below: 1.5em)
-  set par(leading: 0.8em, first-line-indent: 1em)
+  set par(leading: 0.8em, first-line-indent: 1em, justify: true)
+
+  // Figure captions: left-aligned (and justified via the global par rule above).
+  show figure.caption: set align(left)
 
   // Customize Lists
   // set list(marker: ([*.*], "--", "o"))
 
-  set heading(numbering: (..nums) => nums.pos().map(str).join(".") + "  ")
+  // Plain numbering ("1.2") so references read "Section 1.2" with no trailing space;
+  // the gap between number and title is added only in the heading itself.
+  set heading(numbering: "1.1")
+  show heading: it => {
+    if it.numbering == none { it } else {
+      block(counter(heading).display(it.numbering) + h(0.75em) + it.body)
+    }
+  }
 
-  // Title Block
-  align(center)[
+  // Title Block (floats over all columns, so it works with columns: 1 or 2)
+  place(top + center, float: true, scope: "parent", clearance: 1em)[
+    #set align(center)
     #v(4em, weak: false)
     #block(text( 1.75em, text(font: "New Computer Modern", title)))
     #v(2.5em, weak: true)

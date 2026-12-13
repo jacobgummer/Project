@@ -9,5 +9,5 @@ Put briefly, this projects attempts to answer two (related) research questions:
 2. Does the induced persona change the overall strategy of the model?
 
 == Overall approach
-Overall, we use a similar approach to #citep(<fontana2025nicer>) where each model is matched up against a opponent who was a fixed probability $alpha$ of cooperating. The main difference is that, for each model used in our experiments, different persona descriptions are given as part of the prompt 
+Overall, we use a similar approach to #citep(<fontana2025nicer>) where each model is matched up against a opponent who has a fixed probability $alpha$ of cooperating. The main difference is that, for each model used in our experiments, different persona descriptions are given as part of the prompt 
 
