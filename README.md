@@ -44,7 +44,7 @@ same steps one at a time.
 | `llm.py` | `LLMPlayer`: asks Ollama for a move, parses the answer, retries |
 | `experiment.py` | config, one game, the resumable runner; same opponent moves for every persona |
 | `metrics.py` | behavioural profile (NFRTE), SFEM, mean and 95% CI |
-| `analysis.py` | game logs → tables; memory-one table; t-tests against the baseline |
+| `analysis.py` | game logs → tables; t-tests against the baseline |
 | `plotting.py` | figures |
 | `comprehension.py` | the paper's comprehension questions |
 
@@ -57,10 +57,9 @@ same steps one at a time.
 * **SFEM**: for each game, the reference strategy that matches the most moves of the LLM (ties share the score);
   averaged over games, it is the share of games each strategy explains best. α = 0 and 1 are left out, as in the
   paper, because several strategies make identical moves there.
-* **Memory-one table**: P(LLM cooperates | previous round's moves), next to the values of TFT, GRIM, WSLS, AC, AD.
-* **Persona effect**: difference of means persona − baseline, with a two-sample t-test at p < 0.05, the same test as
-  the reference code. No correction for multiple comparisons (a limitation: with 20 tests per model and metric,
-  about one false positive is expected by chance).
+* **Persona effect**: difference in p_coop persona − baseline per model and α, with a two-sample t-test at p < 0.05,
+  the same test as the reference code (`delta_vs_baseline_p_coop.csv`). No correction for multiple comparisons (a
+  limitation: with 20 tests per model, about one false positive is expected by chance).
 
 ## Design decisions
 

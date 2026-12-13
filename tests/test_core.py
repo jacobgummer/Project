@@ -10,7 +10,7 @@ import pytest
 matplotlib.use("Agg")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from ipd.analysis import compare_to_baseline, memory_one_table, summarize  # noqa: E402
+from ipd.analysis import compare_to_baseline, summarize  # noqa: E402
 from ipd.comprehension import questions, random_states  # noqa: E402
 from ipd.experiment import game_seed  # noqa: E402
 from ipd.game import scores  # noqa: E402
@@ -85,13 +85,6 @@ def test_compare_to_baseline():
     r = compare_to_baseline(games, "p_coop").set_index("persona")
     assert r.loc["altruist", "significant"] and r.loc["altruist", "delta"] == pytest.approx(0.7)
     assert not r.loc["forgiving", "significant"]
-
-
-def test_memory_one():
-    opp = "CDDCCDCDDC" * 3
-    games = pd.DataFrame({"model": ["m"], "persona": ["p"], "llm_moves": [replay(tit_for_tat, opp, rng)],
-                          "opp_moves": [opp]})
-    assert memory_one_table(games)["p_coop"].tolist() == [1, 0, 1, 0]  # TFT's fingerprint
 
 
 def test_plot_breaks_line_at_undefined_values():

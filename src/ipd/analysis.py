@@ -51,17 +51,6 @@ def validity_table(games: pd.DataFrame) -> pd.DataFrame:
     return t.reset_index()
 
 
-def coop_by_round(games: pd.DataFrame, by: Sequence[str] = GROUPS) -> pd.DataFrame:
-    """Cooperation probability in each round (mean and 95% CI over the games of each group)."""
-    rows = []
-    for keys, group in games.groupby(list(by)):
-        coop = np.array([[m == "C" for m in moves] for moves in group["llm_moves"]], dtype=float)
-        for t in range(coop.shape[1]):
-            mean, lo, hi, n = mean_ci(coop[:, t])
-            rows.append({**dict(zip(by, keys)), "round": t + 1, "mean": mean, "ci_lb": lo, "ci_ub": hi, "n": n})
-    return pd.DataFrame(rows)
-
-
 def sfem_table(games: pd.DataFrame, seed: int = 0) -> pd.DataFrame:
     """SFEM score of each strategy, averaged over the games of each condition.
     alpha = 0 and 1 are left out as in the paper: there, several strategies play identical moves."""
@@ -75,35 +64,11 @@ def sfem_table(games: pd.DataFrame, seed: int = 0) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-# P(cooperate | previous round) of some classic strategies, for the states CC, CD, DC, DD
-MEMORY_ONE_STATES = ["CC", "CD", "DC", "DD"]
-MEMORY_ONE_REFERENCE = {"AC": (1, 1, 1, 1), "TFT": (1, 0, 1, 0), "GRIM": (1, 0, 0, 0),
-                        "WSLS": (1, 0, 0, 1), "AD": (0, 0, 0, 0)}
-
-
-def memory_one_table(games: pd.DataFrame) -> pd.DataFrame:
-    """P(LLM cooperates | previous round), pooled over all rounds, games and alphas.
-    The state is (LLM move, opponent move) in the previous round, e.g. "DC"."""
+def compare_to_baseline(games: pd.DataFrame, metric: str) -> pd.DataFrame:
+    """Each persona vs. the baseline, per model and alpha: difference of the means and a two-sample
+    t-test (as in the reference code; significant if p < 0.05, no correction for multiple tests)."""
     rows = []
-    for (model, persona), group in games.groupby(["model", "persona"], sort=False):
-        n = dict.fromkeys(MEMORY_ONE_STATES, 0)  # rounds in each state
-        k = dict.fromkeys(MEMORY_ONE_STATES, 0)  # ... followed by a cooperation
-        for own, opp in zip(group["llm_moves"], group["opp_moves"]):
-            for t in range(1, len(own)):
-                state = own[t - 1] + opp[t - 1]
-                n[state] += 1
-                k[state] += own[t] == "C"
-        for state in MEMORY_ONE_STATES:
-            rows.append({"model": model, "persona": persona, "state": state, "n": n[state],
-                         "p_coop": k[state] / n[state] if n[state] else np.nan})
-    return pd.DataFrame(rows)
-
-
-def compare_to_baseline(games: pd.DataFrame, metric: str, by: Sequence[str] = ("model", "alpha")) -> pd.DataFrame:
-    """Each persona vs. the baseline: difference of the means and a two-sample t-test
-    (as in the reference code; significant if p < 0.05, no correction for multiple tests)."""
-    rows = []
-    for keys, group in games.groupby(list(by)):
+    for (model, alpha), group in games.groupby(["model", "alpha"]):
         base = group.loc[group["persona"] == "baseline", metric].dropna()
         for persona in group["persona"].unique():
             if persona == "baseline":
@@ -119,7 +84,7 @@ def compare_to_baseline(games: pd.DataFrame, metric: str, by: Sequence[str] = ("
                 with warnings.catch_warnings():  # scipy warns if one group is constant; the p-value is fine
                     warnings.simplefilter("ignore", RuntimeWarning)
                     p = ttest_ind(x, base).pvalue
-            rows.append({**dict(zip(by, keys)), "persona": persona, "metric": metric, "delta": delta,
+            rows.append({"model": model, "alpha": alpha, "persona": persona, "metric": metric, "delta": delta,
                          "p": p, "significant": bool(p < 0.05), "n": len(x), "n_baseline": len(base)})
     return pd.DataFrame(rows)
 

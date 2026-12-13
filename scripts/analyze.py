@@ -10,7 +10,6 @@ matplotlib.use("Agg")
 
 # pyrefly: ignore[missing-import]
 import _path  # noqa: F401
-import pandas as pd
 import yaml
 from ipd import analysis as A
 from ipd import plotting as P
@@ -33,11 +32,9 @@ print(validity.to_string(index=False))
 coop = A.summarize(games, ["p_coop"])
 profile = A.summarize(games, NFRTE)
 sfem = A.sfem_table(games)
-memory_one = A.memory_one_table(games)
 coop.to_csv(out / "coop_probability_vs_alpha.csv", index=False)
 profile.to_csv(out / "behavioral_profile_vs_alpha.csv", index=False)
 sfem.to_csv(out / "sfem_vs_alpha.csv", index=False)
-memory_one.to_csv(out / "memory_one.csv", index=False)
 
 random_player = A.random_player_games(sorted(games["alpha"].unique()), n_rounds=int(games["n_rounds"].max()))
 reference = A.summarize(random_player, NFRTE, by=["model", "alpha"])
@@ -45,13 +42,7 @@ reference = A.summarize(random_player, NFRTE, by=["model", "alpha"])
 P.savefig(P.plot_vs_alpha(coop, ["p_coop"], personas), out / "coop_vs_alpha")
 P.savefig(P.plot_vs_alpha(profile, NFRTE, personas, reference), out / "profile_vs_alpha")
 P.savefig(P.plot_sfem(sfem, personas), out / "sfem_vs_alpha")
-P.savefig(P.plot_memory_one(memory_one, personas, A.MEMORY_ONE_REFERENCE), out / "memory_one")
 
-pooled = []
-for metric in ["p_coop", *NFRTE]:
-    diffs = A.compare_to_baseline(games, metric)
-    diffs.to_csv(out / f"delta_vs_baseline_{metric}.csv", index=False)
-    P.savefig(P.plot_delta_heatmap(diffs, personas), out / f"delta_heatmap_{metric}")
-    pooled.append(A.compare_to_baseline(games, metric, by=["model"]))  # all alphas together
-pd.concat(pooled).to_csv(out / "delta_vs_baseline_pooled.csv", index=False)
+# each persona vs the baseline: difference in p_coop and t-test, per model and alpha
+A.compare_to_baseline(games, "p_coop").to_csv(out / "delta_vs_baseline_p_coop.csv", index=False)
 print(f"Saved to {out}")

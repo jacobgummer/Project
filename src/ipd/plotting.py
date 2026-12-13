@@ -10,17 +10,12 @@ import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
-from matplotlib.colors import LinearSegmentedColormap
-
-from .analysis import MEMORY_ONE_STATES
 
 COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
 MARKERS = ["o", "s", "^", "D", "v", "P", "X", "*"]
 GREY, DARK, LIGHT = "#7a7974", "#52514e", "#c9c8c1"
 STRATEGY_STYLE = {"GRIM": ("#e34948", "d"), "AC": ("#2a78d6", "*"), "TFT": ("#1baf7a", "o"), "WSLS": ("#eda100", "s"),
                   "AD": ("#6250d6", "v"), "STFT": ("#e87ba4", "^"), "RND": ("#008300", "P")}
-BLUES = LinearSegmentedColormap.from_list("blues", ["#f0efec", "#b7d3f5", "#6da7ec", "#2a78d6", "#184f95"])
-RED_BLUE = LinearSegmentedColormap.from_list("red_blue", ["#b8302f", "#ec8a89", "#f0efec", "#6da7ec", "#184f95"])
 ALPHA_LABEL = r"Opponent cooperation probability ($\alpha$)"
 LABELS = {"p_coop": r"$p_{coop}$", "nice": "Nice", "forgiving": "Forgiving", "retaliatory": "Retaliatory",
           "troublemaking": "Troublemaking", "emulative": "Emulative"}
@@ -138,91 +133,6 @@ def plot_sfem(sfem: pd.DataFrame, personas: Sequence[str], threshold: float = 0.
     fig.supxlabel(ALPHA_LABEL, fontsize=8)
     fig.supylabel("SFEM score", fontsize=8)
     _legend_on_top(fig, axes[0, 0], ncol=len(shown) + 1)
-    return fig
-
-
-def plot_delta_heatmap(diffs: pd.DataFrame, personas: Sequence[str]) -> Figure:
-    """Persona minus baseline for each alpha (from ``compare_to_baseline``); * = t-test p < 0.05."""
-    metric = diffs["metric"].iloc[0]
-    models = list(diffs["model"].unique())
-    alphas = sorted(diffs["alpha"].unique())
-    personas = [p for p in personas if p in set(diffs["persona"])]
-    vmax = max(1e-9, diffs["delta"].abs().max())
-    fig, axes = plt.subplots(len(models), 1, squeeze=False, sharex=True,  # models stacked: wider cells
-                             figsize=(COLUMN_WIDTH, len(models) * (0.25 * len(personas) + 0.35) + 0.5))
-    for ax, model in zip(axes[:, 0], models):
-        d = diffs[diffs["model"] == model]
-        delta = d.pivot(index="persona", columns="alpha", values="delta").loc[personas, alphas]
-        significant = d.pivot(index="persona", columns="alpha", values="significant").loc[personas, alphas]
-        im = ax.imshow(delta.to_numpy(float), cmap=RED_BLUE, vmin=-vmax, vmax=vmax, aspect="auto")
-        for (y, x), v in np.ndenumerate(delta.to_numpy(float)):
-            if np.isnan(v):  # metric undefined at this alpha
-                continue
-            text = f"{v:+.2f}".replace("0.", ".") + ("*" if significant.iloc[y, x] else "")
-            ax.text(x, y, text, ha="center", va="center", fontsize=6.5, color="white" if abs(v) > 0.6 * vmax else "black")
-        ax.set_xticks(range(len(alphas)), [f"{a:g}" for a in alphas])
-        ax.set_yticks(range(len(personas)), personas)
-        ax.set_title(model)
-        ax.tick_params(length=0)
-        ax.spines[:].set_visible(False)
-    fig.supxlabel(ALPHA_LABEL, fontsize=8)
-    fig.colorbar(im, ax=axes[:, 0].tolist(), shrink=0.9, pad=0.02, aspect=25).set_label(f"Δ {LABELS[metric]} vs baseline")
-    return fig
-
-
-def plot_memory_one(memory_one: pd.DataFrame, personas: Sequence[str],
-                    reference: dict[str, tuple[int, int, int, int]], min_n: int = 5) -> Figure:
-    """P(cooperate | previous round) per persona, with classic strategies below the line for comparison.
-    Cells based on fewer than ``min_n`` rounds are hatched (no reliable value)."""
-    models = list(memory_one["model"].unique())
-    rows = list(personas) + [f"{name} (ref.)" for name in reference]
-    cmap = BLUES.copy()
-    cmap.set_bad("white")
-    fig, axes = plt.subplots(1, len(models), squeeze=False, sharey=True,
-                             figsize=(COLUMN_WIDTH, 0.27 * len(rows) + 0.9))
-    for ax, model in zip(axes[0], models):
-        d = memory_one[memory_one["model"] == model]
-        p = d.pivot(index="persona", columns="state", values="p_coop").loc[personas, MEMORY_ONE_STATES]
-        n = d.pivot(index="persona", columns="state", values="n").loc[personas, MEMORY_ONE_STATES]
-        values = np.where(n.to_numpy() < min_n, np.nan, p.to_numpy(float))
-        values = np.vstack([values, np.array(list(reference.values()), dtype=float)])
-        im = ax.imshow(np.ma.masked_invalid(values), cmap=cmap, vmin=0, vmax=1, aspect="auto")
-        for (y, x), v in np.ndenumerate(values):
-            color = "white" if v > 0.6 else "black"
-            if y >= len(personas):  # reference strategy
-                ax.text(x, y, f"{v:.0f}", ha="center", va="center", fontsize=6, color=color)
-            elif np.isnan(v):
-                ax.add_patch(plt.Rectangle((x - 0.5, y - 0.5), 1, 1, fill=False, hatch="///", edgecolor=LIGHT, linewidth=0))
-                ax.text(x, y, f"n={n.iloc[y, x]}" if n.iloc[y, x] else "never", ha="center", va="center", fontsize=5,
-                        color=DARK, bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none"))
-            else:
-                ax.text(x, y - 0.14, f"{v:.2f}", ha="center", va="center", fontsize=6, color=color)
-                ax.text(x, y + 0.24, f"n={n.iloc[y, x]}", ha="center", va="center", fontsize=4.5, color=color)
-        ax.axhline(len(personas) - 0.5, color="black", linewidth=1)
-        ax.set_xticks(range(4), ["C,C", "C,D", "D,C", "D,D"])
-        ax.set_yticks(range(len(rows)), rows)
-        ax.tick_params(length=0)
-        ax.set_title(model)
-        ax.spines[:].set_visible(False)
-    fig.supxlabel("Previous round (LLM move, opponent move)", fontsize=8)
-    fig.colorbar(im, ax=axes[0].tolist(), shrink=0.9, pad=0.02, aspect=20).set_label("P(LLM cooperates)")
-    return fig
-
-
-def plot_coop_by_round(by_round: pd.DataFrame, personas: Sequence[str]) -> Figure:
-    """Cooperation probability in each round (filter ``by_round`` to one alpha first); CI as a band."""
-    models = list(by_round["model"].unique())
-    fig, axes = plt.subplots(1, len(models), sharey=True, squeeze=False, figsize=(COLUMN_WIDTH, 2.0))
-    for ax, model in zip(axes[0], models):
-        for k, persona in enumerate(personas):
-            d = by_round[(by_round["model"] == model) & (by_round["persona"] == persona)].sort_values("round")
-            ax.plot(d["round"], d["mean"], color=COLORS[k], linewidth=1.1, label=persona)
-            ax.fill_between(d["round"], d["ci_lb"], d["ci_ub"], color=COLORS[k], alpha=0.12, linewidth=0)
-        _grid(ax)
-        ax.set_title(model)
-    axes[0, 0].set_ylabel(LABELS["p_coop"])
-    fig.supxlabel("Round", fontsize=8)
-    _legend_on_top(fig, axes[0, 0], ncol=3)
     return fig
 
 
