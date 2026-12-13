@@ -57,9 +57,10 @@ same steps one at a time.
 * **SFEM**: for each game, the reference strategy that matches the most moves of the LLM (ties share the score);
   averaged over games, it is the share of games each strategy explains best. α = 0 and 1 are left out, as in the
   paper, because several strategies make identical moves there.
-* **Persona effect**: difference in p_coop persona − baseline per model and α, with a two-sample t-test at p < 0.05,
-  the same test as the reference code (`delta_vs_baseline_p_coop.csv`). No correction for multiple comparisons (a
-  limitation: with 20 tests per model, about one false positive is expected by chance).
+* **Persona effect**: difference of the means persona − baseline per model and α, for p_coop and each NFRTE
+  dimension, with a two-sample t-test at p < 0.05, the same test as the reference code
+  (`delta_vs_baseline_<metric>.csv`). No correction for multiple comparisons (a limitation: with 20 tests per model
+  and metric, about one false positive is expected by chance).
 
 ## Design decisions
 

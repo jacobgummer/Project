@@ -43,6 +43,7 @@ P.savefig(P.plot_vs_alpha(coop, ["p_coop"], personas), out / "coop_vs_alpha")
 P.savefig(P.plot_vs_alpha(profile, NFRTE, personas, reference), out / "profile_vs_alpha")
 P.savefig(P.plot_sfem(sfem, personas), out / "sfem_vs_alpha")
 
-# each persona vs the baseline: difference in p_coop and t-test, per model and alpha
-A.compare_to_baseline(games, "p_coop").to_csv(out / "delta_vs_baseline_p_coop.csv", index=False)
+# each persona vs the baseline: difference of the means and t-test, per model and alpha
+for metric in ["p_coop", *NFRTE]:
+    A.compare_to_baseline(games, metric).to_csv(out / f"delta_vs_baseline_{metric}.csv", index=False)
 print(f"Saved to {out}")
