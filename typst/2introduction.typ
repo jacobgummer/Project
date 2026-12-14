@@ -1,7 +1,0 @@
-// Provides an overview of the project, a short discussion of the pertinent literature, and the presentation of the reference paper and of how your work relates to it.
-
-#import "0setup.typ": *
-
-As Large Language Models (LLMs) are being increasingly deployed as agents that bargain, cooperate, compete, and coordinate, an interesting topic of study is to investigate which strategies they tend to use when they take part as players in formally defined games, like the Iterated Prisoner's Dilemma (IPD). Such agents can be given a role or personality through their prompt so it is natural to ask whether a persona actually changes the _decisions_ a model makes, and thus how far its behaviour can be steered (away from its baseline behavior) by a prompt. The IPD is a well-suited testbed for this: It has a long tradition in the study of cooperation @axelrod1981evolution, a well-known set of strategies, and extensive experimental data on human players @dalbo2011evolution @romero2018constructing.
-
-The reference paper of this project @fontana2025nicer explores the probability of an LLM cooperating against an opponent who, at every turn, cooperates with some pre-specified probability $p$ (for different LLMs and values of $p$); the main goal was thus to "assess the models' inherent biases towards different behavioral patterns in game-theoretical scenarios" @fontana2025nicer. The main goal of this project, in contrast, is to explore how _persona prompting_ influences the decisions made by LLMs in a formal game setup (specifically, the IPD). 
